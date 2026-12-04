@@ -16,9 +16,15 @@ Allow camera access when the system asks. In the app, select the camera and poin
 
 The app saves the clean room when it captures it. Switch cameras to load that camera’s saved room. If the new camera or a different capture resolution has no saved room, press **B** once to create it. If you move a camera, switch USB devices, or rearrange the room, recalibrate for that view. The room images are stored only on your computer.
 
-## Share in Meet
+## Use Instant Transmission as your meeting camera
 
-Click **Open Meet sharing tab**, then open that tab in Chrome and click **Enable effects audio**. In your meeting, choose **Present now → A tab → Instant Transmission** and enable **Also share tab audio**. This shares the effect as a presentation with audio, with no OBS or speaker playback into your mic required.
+1. Install [OBS Studio](https://obsproject.com/download) and leave it closed. Approve its camera extension if macOS asks.
+2. In Instant Transmission, turn on **Meetings → Enable direct virtual camera**.
+3. In Meet or Zoom, choose **OBS Virtual Camera** under **Settings → Video**.
+
+You can skip OBS scenes, window capture, and the separate feed window with direct camera mode.
+
+If you want to share the video and the effect sounds together without OBS, click **Open Meet sharing tab** and **Enable effects audio** in Chrome. In Meet, choose **Present now → A tab → Instant Transmission** and enable **Also share tab audio**. The feed appears as a presentation.
 
 ## Update the desktop app
 

@@ -78,14 +78,14 @@ class Audio:
         else:
             built_in["out", "hit"] = built_in["in", "hit"] = snap
         sounds = built_in.copy()
-        self.status = "Built-in sound file missing. Run generate_sounds.py." if missing_defaults else ""
+        self.status = "Built-in sound file missing. Restore the app’s assets folder." if missing_defaults else ""
         while not self.closed.is_set():
             try:
                 message = self.commands.get(timeout=0.15)
             except Empty:
                 continue
             if message[0] == "paths":
-                warnings = ["Built-in sound file missing. Run generate_sounds.py."] if missing_defaults else []
+                warnings = ["Built-in sound file missing. Restore the app’s assets folder."] if missing_defaults else []
                 for side, file in zip(("out", "in"), message[1]):
                     key = (side, "hit")
                     custom = None

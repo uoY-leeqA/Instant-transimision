@@ -11,11 +11,11 @@ The supplied screen recording shows thin vertical light and dark streaks enterin
 - **macOS 13 or newer.** Pick the Apple Silicon build if About This Mac shows an Apple M-series chip. Pick the Intel build if it shows an Intel processor. Extract the ZIP, then open **Instant Transmission.app** and grant camera access.
 - **Windows 10 or 11, 64-bit x86.** Open **Instant-Transmission-Windows.exe**. The first launch unpacks the included runtime to your local app cache and can take a short while.
 
-Both desktop releases contain Python, the tracking models, the UI and their dependencies. OBS Studio is a separate installation if you want to send the processed video to a call. The Mac builds are signed ad hoc. Your operating system may ask you to approve the app. First try the preview and manual teleport in the app, then set up OBS.
+Both desktop releases contain Python, the tracking models, the UI and their dependencies. Install OBS Studio if you want to select the effect as a camera in a call. Leave OBS closed when using Instant Transmission’s direct camera mode. The Mac builds are signed ad hoc. Your operating system may ask you to approve the app. First try the preview and manual teleport in the app.
 
 ## Install from source on macOS
 
-Use **CPython 3.11** from [python.org](https://www.python.org/downloads/). Use native ARM64 Python on Apple Silicon and x86-64 Python on Intel. Use macOS 13 or newer with the pinned OpenCV wheel and OBS camera-extension setup below.
+Use **CPython 3.11** from [python.org](https://www.python.org/downloads/). Use native ARM64 Python on Apple Silicon and x86-64 Python on Intel. Use macOS 13 or newer with the pinned OpenCV wheel.
 
 1. Extract the ZIP and open Terminal in the extracted project folder.
 2. Run `bash launch-macos.command`. The first run downloads dependencies into a local virtual environment.
@@ -59,7 +59,7 @@ py -3.11 -m venv .venv
 | F | Toggle fullscreen preview |
 | Esc | Exit |
 
-By default, the invisible phase shows the captured room frame so shadows and lighting changes cannot reveal a silhouette. Switch on **Keep room movement while invisible** if you prefer live masked video and accept that shadows may show. The Effect panel also controls gesture sensitivity, duration, outline width, outline color, glow and distortion. Lower sensitivity makes the pose checks stricter and the hold longer. Set distortion to zero to isolate the outline. The Sound panel controls volume and separate WAV or MP3 files for departure and arrival. Importing a file replaces that direction’s snap cue. The app preloads it and trims to within roughly 4 ms of its first strong attack. The synthesized lead plays at animation onset, and the snap is queued alongside the visibility-switch frame. Actual playback timing also depends on your audio device, display and virtual camera. Regenerate the built-in sounds with `python generate_sounds.py`.
+By default, the invisible phase shows the captured room frame so shadows and lighting changes cannot reveal a silhouette. Switch on **Keep room movement while invisible** if you prefer live masked video and accept that shadows may show. The Effect panel also controls gesture sensitivity, duration, outline width, outline color, glow and distortion. Lower sensitivity makes the pose checks stricter and the hold longer. Set distortion to zero to isolate the outline. The Sound panel controls volume and separate WAV or MP3 files for departure and arrival. Importing a file replaces that direction’s snap cue. The app preloads it and trims to within roughly 4 ms of its first strong attack. The synthesized lead plays at animation onset, and the snap is queued alongside the visibility-switch frame. Actual playback timing also depends on your audio device, display and virtual camera.
 
 Settings are saved locally in `settings.local.json`. The Reset settings button restores `config.json` and disables the active virtual camera. Live webcam frames stay in memory. The captured empty room and mask are saved locally per camera and capture geometry.
 
@@ -74,12 +74,13 @@ The meeting receives this feed as a presentation. The teleportation sounds trave
 
 ## Virtual webcam
 
-### macOS with OBS
+### Direct camera on macOS
 
-1. Install [OBS Studio 30 or newer](https://obsproject.com/download), choosing the correct Intel or Apple Silicon installer.
-2. Open OBS, click **Start Virtual Camera** once, approve the camera extension if macOS asks, then stop the virtual camera and quit OBS. On macOS 13 or 14 check **Privacy & Security** for the extension prompt. On macOS 15 or later look under **General → Login Items & Extensions → Camera Extensions**. [OBS virtual camera troubleshooting](https://obsproject.com/kb/virtual-camera-troubleshooting)
-3. Start Instant Transmission and enable **Enable direct virtual camera** in the Meetings section. The status line shows the device name when it starts sending.
-4. Select **OBS Virtual Camera** as the camera in your call app. If the device list was already open, restart the app or browser.
+1. Install [OBS Studio 30 or newer](https://obsproject.com/download) for your Mac and leave OBS closed.
+2. In Instant Transmission, enable **Meetings → Enable direct virtual camera**.
+3. Select **OBS Virtual Camera** in Meet, Zoom, or your call app.
+
+You can skip creating an OBS scene or opening the separate Instant Transmission Feed window. If macOS prompts you to approve the OBS camera extension, follow the [OBS camera-extension instructions](https://obsproject.com/kb/virtual-camera-troubleshooting).
 
 ### Use OBS Studio to publish the feed
 
@@ -117,4 +118,4 @@ The virtual camera carries video. The sound cues play through your system output
 
 The compositor uses a monotonic clock and four states. Camera capture, MediaPipe inference, audio playback and virtual output run on separate workers. The inference queue keeps the latest frame so slow detection does not build up latency. The app uses native optimized OpenCV and MediaPipe CPU inference. The target modes are 720p or 1080p at 30 or 60 fps. The preview reports the actual composition rate, and the publisher repeats the latest available frame as needed to maintain the configured output cadence.
 
-Run `python -m unittest discover -s tests -v` to verify calibration, silhouette compositing, cue alignment, the four-state timeline and gesture rearming. Cropped frames from the supplied screen recording exercised the full calibration, gesture and rendering loop on Linux, including mirrored gestures and repeated teleports. The offline run averaged about 29.5 fps at 720p with a 30 fps target and 55.4 fps at 1080p with a 60 fps target. The Qt preview, missing-device handling and WAV/MP3 decoding were also exercised. The ZIP contains code, audio assets and tests. Physical capture, extension registration, remote call playback and device-level audio sync require testing on the destination machine.
+The source ZIP includes the launcher, runtime modules, and ready-to-use assets. Physical capture, extension registration, remote call playback and device-level audio sync depend on the destination machine.

@@ -374,8 +374,8 @@ class Window(QMainWindow):
         dialog.setText("Direct output or OBS window capture")
         if platform.system() == "Darwin":
             capture = "macOS Screen Capture → Window Capture"
-            direct = ("Install OBS. In OBS, start and stop Virtual Camera once, approve its camera "
-                      "extension if prompted, then quit OBS.")
+            direct = ("Install OBS Studio and leave it closed. "
+                      "Approve the OBS camera extension in macOS if prompted.")
         else:
             capture = "Window Capture"
             direct = "Install OBS with its virtual camera driver. Leave OBS virtual output stopped."
