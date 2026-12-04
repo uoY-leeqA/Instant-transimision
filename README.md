@@ -1,5 +1,7 @@
 # Instant Transmission
 
+[Setup tutorial](SETUP.md)
+
 A local Python webcam app that uses Goku’s two-finger forehead gesture to disappear and reappear. It runs hand tracking, face tracking and person segmentation on the original camera feed, including while the processed feed shows the empty room.
 
 The supplied screen recording shows thin vertical light and dark streaks entering just before the visibility change. The body switches within a few source frames, and the lines and silhouette linger for roughly two tenths of a second. The default animation uses a 240 ms burst, with the switch scheduled about 43–46 ms after the first frame. Video output rounds that timing to the next rendered frame. The supplied recording contained no audio stream. Four original WAV files provide distinct rising leads and short synthesized snap cues for departure and arrival.
@@ -46,7 +48,7 @@ py -3.11 -m venv .venv
 2. Click **Calibrate background** or press **B**. Leave the frame during the five-second countdown. You’ll hear a tick each second and a shutter click when the room is captured. Stay out until you hear the click or see **Room captured**. The app averages five frames after tracking reports an empty room. If an object triggers the person detector, press **B** again while the room is empty to accept the shot. Keep the camera fixed after calibration.
 3. Come back into frame. Tuck your ring finger, pinky and thumb. Touch or hover your straight index and middle fingers together at the brow or temple. Hold for a fraction of a second. At a distance, face the webcam and keep both fingertips visible. Tracking uses a zoomed crop at camera resolution when the pose is small.
 4. Lower your hand briefly to rearm, then repeat the pose to reappear. **Space** triggers the same animation manually after calibration and body detection.
-5. Changes to camera, resolution or target frame rate reopen the physical capture device. Capture a new empty room afterward.
+5. Changes to camera, resolution or target frame rate reopen the physical capture device. The app restores any saved calibration for the new camera and capture geometry. Press **B** if the camera has moved or if there is no saved room yet.
 
 | Key | Action |
 | --- | --- |
@@ -59,7 +61,7 @@ py -3.11 -m venv .venv
 
 By default, the invisible phase shows the captured room frame so shadows and lighting changes cannot reveal a silhouette. Switch on **Keep room movement while invisible** if you prefer live masked video and accept that shadows may show. The Effect panel also controls gesture sensitivity, duration, outline width, outline color, glow and distortion. Lower sensitivity makes the pose checks stricter and the hold longer. Set distortion to zero to isolate the outline. The Sound panel controls volume and separate WAV or MP3 files for departure and arrival. Importing a file replaces that direction’s snap cue. The app preloads it and trims to within roughly 4 ms of its first strong attack. The synthesized lead plays at animation onset, and the snap is queued alongside the visibility-switch frame. Actual playback timing also depends on your audio device, display and virtual camera. Regenerate the built-in sounds with `python generate_sounds.py`.
 
-Settings are saved locally in `settings.local.json`. The Reset settings button restores `config.json` and disables the active virtual camera. The webcam frames and empty-room image stay in memory.
+Settings are saved locally in `settings.local.json`. The Reset settings button restores `config.json` and disables the active virtual camera. Live webcam frames stay in memory. The captured empty room and mask are saved locally per camera and capture geometry.
 
 ## Present in Google Meet without OBS
 

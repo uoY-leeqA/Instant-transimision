@@ -12,7 +12,7 @@ import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 SOURCE = Path(__file__).resolve().parents[1]
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 APP = "Instant Transmission"
 
 
@@ -45,7 +45,7 @@ def install_wheels(destination, wheels):
 
 def project_files(destination):
     destination.mkdir()
-    for name in ("README.md", "config.json", "run.py", "requirements.txt"):
+    for name in ("README.md", "SETUP.md", "config.json", "run.py", "requirements.txt"):
         shutil.copyfile(SOURCE / name, destination / name)
     for name in ("assets", "instant_transmission"):
         shutil.copytree(SOURCE / name, destination / name, ignore=shutil.ignore_patterns("__pycache__"))

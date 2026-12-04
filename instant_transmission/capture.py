@@ -13,6 +13,8 @@ class CameraFrame:
     sequence: int
     timestamp: float
     frame: object
+    mode: tuple
+    geometry: tuple
 
 
 class Camera:
@@ -80,7 +82,7 @@ class Camera:
                                                interpolation=cv2.INTER_LINEAR)
                             self.status = f"Webcam {source_width}×{source_height} · scaled to {width}×{height}"
                         sequence += 1
-                        self.latest = CameraFrame(epoch, sequence, stamp, frame)
+                        self.latest = CameraFrame(epoch, sequence, stamp, frame, mode, (source_width, source_height))
                         ok, frame = device.read()
                         if not ok or frame is None:
                             break

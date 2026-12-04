@@ -6,12 +6,14 @@ from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QIcon, QImage, QKeySequence, QPainter, QShortcut
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QColorDialog, QComboBox, QFileDialog, QFormLayout,
-    QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QScrollArea, QSlider,
+    QFrame, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMainWindow, QMessageBox, QPushButton, QScrollArea, QSlider,
     QVBoxLayout, QWidget,
 )
 
 from .config import ROOT, Settings, load, save
 from .engine import Engine
+from .apply_update import schedule
+from .updates import VERSION, Updater
 
 STYLE = """
 QWidget { background: #191b20; color: #ecebf0; font-size: 13px; }
@@ -66,6 +68,8 @@ class Window(QMainWindow):
         super().__init__()
         self.settings = settings
         self.engine = Engine(settings)
+        self.updater = Updater()
+        self.apply_on_exit = False
         self.loading = False
         self.preferences_status = initial_status
         self.refreshers = []
@@ -165,6 +169,18 @@ class Window(QMainWindow):
         self._slider(sound, "Volume", "volume", 0, 100, 100, "%")
         self._sound_picker(sound, "Disappear clip", "out_sound")
         self._sound_picker(sound, "Reappear clip", "in_sound")
+        updates = self._section("Updates")
+        self.update_status = QLabel(f"Version {VERSION}", objectName="secondary")
+        self.update_status.setWordWrap(True)
+        updates.addRow(self.update_status)
+        update_switch = QCheckBox("Install updates when I quit")
+        update_switch.toggled.connect(lambda on: self._change(auto_update=on))
+        self.refreshers.append(lambda: update_switch.setChecked(self.settings.auto_update))
+        updates.addRow(update_switch)
+        self._action("Check for updates", self.updater.check)
+        self._action("Private update access…", self._update_access)
+        self.install_button = self._action("Quit and install update", self._install_update)
+        self.install_button.setVisible(False)
         self._action("Reset settings", self._reset)
         self.controls.addStretch(1)
 
@@ -185,6 +201,10 @@ class Window(QMainWindow):
         self.save_timer = QTimer(self)
         self.save_timer.setSingleShot(True)
         self.save_timer.timeout.connect(self._save)
+        self.update_timer = QTimer(self)
+        self.update_timer.timeout.connect(self._check_updates)
+        self.update_timer.start(6 * 60 * 60 * 1000)
+        QTimer.singleShot(1800, self._check_updates)
 
     def _section(self, text):
         self.controls.addWidget(QLabel(text, objectName="heading"))
@@ -289,7 +309,11 @@ class Window(QMainWindow):
             return
         self.settings = replace(self.settings, **changes)
         self.engine.send("settings", self.settings)
-        self.save_timer.start(300)
+        if "camera_index" in changes:
+            self.save_timer.stop()
+            self._save()
+        else:
+            self.save_timer.start(300)
 
     def _reset(self):
         try:
@@ -300,6 +324,23 @@ class Window(QMainWindow):
         self.engine.send("settings", self.settings)
         self._refresh()
         self._save()
+
+    def _check_updates(self):
+        if self.settings.auto_update:
+            self.updater.check()
+
+    def _update_access(self):
+        token, accepted = QInputDialog.getText(
+            self, "Private GitHub updates", "Repository Contents (read-only) token",
+            QLineEdit.EchoMode.Password,
+        )
+        if accepted:
+            self.updater.set_token(token.strip())
+            self.updater.check()
+
+    def _install_update(self):
+        self.apply_on_exit = True
+        self.close()
 
     def _save(self):
         try:
@@ -372,6 +413,8 @@ class Window(QMainWindow):
 
     def _update(self):
         preview = self.engine.preview
+        self.update_status.setText(f"Version {VERSION} · {self.updater.message}")
+        self.install_button.setVisible(self.updater.available is not None)
         self.video.set_frame(preview.frame)
         if self.feed_window is not None and self.feed_window.isVisible():
             self.feed_window.set_frame(preview.frame)
@@ -390,6 +433,15 @@ class Window(QMainWindow):
         self.status.setText("\n".join(message for message in messages if message))
 
     def closeEvent(self, event):
+        if self.updater.available and (self.apply_on_exit or self.settings.auto_update):
+            try:
+                prepared = schedule(self.updater.available)
+            except OSError:
+                prepared = False
+            if not prepared:
+                QMessageBox.information(self, "Update downloaded",
+                                        "Open the downloaded installer to apply the update.")
+                QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.updater.available[1])))
         self.timer.stop()
         if self.save_timer.isActive():
             self._save()

@@ -42,6 +42,7 @@ func launch() error {
 	command.Dir = project
 	command.Env = append(os.Environ(),
 		"INSTANT_TRANSMISSION_DATA_DIR="+data,
+		"INSTANT_TRANSMISSION_LAUNCHER="+executable,
 		"PYTHONPATH="+packages,
 		"PYTHONNOUSERSITE=1",
 		"PYTHONDONTWRITEBYTECODE=1",

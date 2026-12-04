@@ -29,6 +29,7 @@ class Settings:
     distortion: float = 1.0
     calibration_delay: float = 5.0
     live_background: bool = False
+    auto_update: bool = True
     tracking_width: int = 640
 
     @property

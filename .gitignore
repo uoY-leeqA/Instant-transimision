@@ -7,3 +7,7 @@ settings.local.tmp
 *.dmg
 *.exe
 assets/transmission_hit.wav
+calibrations/
+updates/
+updates-credential.dat
+*.log
