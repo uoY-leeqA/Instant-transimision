@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instant Transmission — Meet Feed</title>
+<style>
+html,body{height:100%;margin:0;background:#101216;color:white;font:16px system-ui}
+main{height:100%;display:grid;place-items:center}
+img{width:100%;height:100%;object-fit:contain;position:absolute}
+button{position:absolute;bottom:2rem;border:0;border-radius:.55rem;background:#ff9f68;color:#20130d;padding:.8rem 1.2rem;font:inherit;cursor:pointer}
+</style>
+<main>
+  <img src="video" alt="Instant Transmission live video">
+  <button id="sound" type="button">Enable effects audio</button>
+</main>
+<script>
+const button = document.querySelector('#sound');
+const clips = new Map();
+const keys = ['out_lead', 'out_hit', 'in_lead', 'in_hit'];
+function loadClip(audio, name) {
+  const clip = fetch(name).then(response => {
+    if (!response.ok) throw Error('Sound file unavailable');
+    return response.arrayBuffer();
+  }).then(bytes => audio.decodeAudioData(bytes)).catch(() => null);
+  clips.set(name, clip);
+  return clip;
+}
+button.onclick = async () => {
+  button.disabled = true;
+  try {
+    const audio = new AudioContext();
+    await audio.resume();
+    await Promise.all(keys.map(key => loadClip(audio, key)));
+    const connection = new EventSource('events');
+    connection.onmessage = async ({data}) => {
+      const [name, volume] = JSON.parse(data);
+      const clip = await (clips.get(name) ?? loadClip(audio, name));
+      if (!clip) return;
+      const source = audio.createBufferSource();
+      const gain = audio.createGain();
+      source.buffer = clip;
+      gain.gain.value = volume;
+      source.connect(gain).connect(audio.destination);
+      source.start();
+    };
+    button.hidden = true;
+  } catch {
+    button.textContent = 'Retry effects audio';
+    button.disabled = false;
+  }
+};
+</script>
+</html>

@@ -1,0 +1,19 @@
+{
+  "camera_index": 0,
+  "resolution": "720p",
+  "fps": 30,
+  "virtual_backend": "obs",
+  "sound_enabled": true,
+  "volume": 0.75,
+  "out_sound": "",
+  "in_sound": "",
+  "sensitivity": 0.55,
+  "duration": 0.24,
+  "thickness": 2,
+  "outline_color": "#F9FDFF",
+  "glow": 0.65,
+  "distortion": 1.0,
+  "calibration_delay": 5.0,
+  "live_background": false,
+  "tracking_width": 640
+}

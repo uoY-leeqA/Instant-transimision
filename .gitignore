@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+.venv/
+.DS_Store
+settings.local.json
+settings.local.tmp
+*.dmg
+*.exe
+assets/transmission_hit.wav
