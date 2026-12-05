@@ -14,7 +14,7 @@ Allow camera access when the system asks. In the app, select the camera and poin
 2. Step out of frame. Stay out during the five-second countdown and return after the shutter click.
 3. Press **Space** to test the effect, or try the two-finger forehead pose.
 
-The app saves the clean room when it captures it. Switch cameras to load that camera’s saved room. If the new camera or a different capture resolution has no saved room, press **B** once to create it. If you move a camera, switch USB devices, or rearrange the room, recalibrate for that view. The room images are stored only on your computer.
+The app saves the clean room when it captures it. Switch cameras to load that camera’s saved room. If the new camera or a different capture resolution has no saved room, press **B** once to create it. If you move a camera, switch USB devices, or rearrange the room, recalibrate for that view. The room images are stored only on your computer. Turn on **Keep room movement while invisible** in the Effect panel to keep the surrounding room live. Keep the camera fixed so the captured background aligns behind you.
 
 ## Use Instant Transmission as your meeting camera
 

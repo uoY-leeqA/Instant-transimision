@@ -1,10 +1,9 @@
 """Maintain calibrated visibility and produce one processed frame at a time."""
 import cv2
-import numpy as np
 
 from .effects import Burst
 from .gesture import GestureGate
-from .segmentation import Calibration, conceal
+from .segmentation import Calibration, LiveRoom
 from .state import State, Teleport
 
 
@@ -17,11 +16,9 @@ class Scene:
         self.burst_index = 0
         self.last_observation = -1
         self.last_mask = None
-        self.prior_mask = None
         self.mask_time = 0.0
         self.mask_source = None
-        self.plate_small = None
-        self.plate_source = None
+        self.live_room = LiveRoom()
         self.tracking_plate = None
         self.tracking_plate_source = None
         self.message = ""
@@ -37,7 +34,7 @@ class Scene:
         self.calibration.begin(now, delay)
         self.gate = GestureGate(armed=False)
 
-    def render(self, frame, now, observation, settings, manual=False):
+    def render(self, frame, now, observation, settings, manual=False, matte=None):
         cues = []
         new_observation = observation is not None and observation.sequence != self.last_observation
         fresh = observation is not None and now - observation.timestamp < 0.26
@@ -45,9 +42,7 @@ class Scene:
             self.last_observation = observation.sequence
             mask = self._person_mask(observation)
             if cv2.countNonZero(mask) >= mask.size * 0.004:
-                self.prior_mask = self.last_mask if observation.timestamp - self.mask_time < 0.12 else None
-                self.last_mask = cv2.resize(mask, frame.shape[1::-1], interpolation=cv2.INTER_LINEAR)
-                self.last_mask = cv2.compare(self.last_mask, 128, cv2.CMP_GE)
+                self.last_mask = mask
                 self.mask_time = observation.timestamp
                 self.mask_source = observation.frame
 
@@ -74,7 +69,9 @@ class Scene:
             elif self.teleport.begin(now, settings.duration):
                 entering = self.teleport.state == State.IN
                 self.burst_index += 1
-                self.burst = Burst(self.mask_source, self.last_mask, entering,
+                full_mask = cv2.resize(self.last_mask, frame.shape[1::-1], interpolation=cv2.INTER_LINEAR)
+                full_mask = cv2.compare(full_mask, 128, cv2.CMP_GE)
+                self.burst = Burst(self.mask_source, full_mask, entering,
                                    Teleport.SWITCH[self.teleport.state], self.burst_index)
                 self.message = ""
                 cues.append(("in" if entering else "out", "lead"))
@@ -86,8 +83,20 @@ class Scene:
         visible = (state == State.VISIBLE or (state == State.OUT and not self.teleport.snapped)
                    or (state == State.IN and self.teleport.snapped))
         display = frame
+        if plate is not None and self.live_room.plate is not plate:
+            self.live_room.set_plate(plate)
         if not visible:
-            display = self._hide(frame, plate, now, observation, fresh) if settings.live_background else plate
+            if settings.live_background:
+                if self.live_room.sequence is None and self.last_mask is not None:
+                    self.live_room.observe(self.last_mask, -1, self.mask_time)
+                person = matte if matte is not None else observation
+                if person is not None and person.sequence != self.live_room.sequence:
+                    self.live_room.observe(self._person_mask(person), person.sequence, person.timestamp)
+                display = self.live_room.render(frame, now, empty_confirmed=fresh and not observation.present)
+            else:
+                display = plate
+        elif self.live_room.sequence is not None:
+            self.live_room.reset_tracking()
         if self.burst is not None:
             if progress < 1:
                 display = self.burst.draw(display, progress, self.teleport.snapped, settings)
@@ -112,37 +121,3 @@ class Scene:
         stationary = cv2.bitwise_and(room_mask, similar)
         clean = cv2.bitwise_and(mask, cv2.bitwise_not(stationary))
         return cv2.morphologyEx(clean, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_CROSS, (3, 3)))
-
-    def _hide(self, frame, plate, now, observation, fresh):
-        if not fresh:
-            return plate
-        if self.last_mask is not None and now - self.mask_time < 0.24:
-            mask = self.last_mask
-            if self.prior_mask is not None:
-                mask = cv2.bitwise_or(mask, self.prior_mask)
-            # An unsegmented portion of a fast-moving arm can extend a little past
-            # the AI matte. Grow it where the clean room and the live image differ.
-            reduced_frame = cv2.resize(frame, (320, 180), interpolation=cv2.INTER_AREA)
-            if plate is not self.plate_source:
-                self.plate_source = plate
-                self.plate_small = cv2.resize(plate, (320, 180), interpolation=cv2.INTER_AREA)
-            reduced_mask = cv2.resize(mask, (320, 180), interpolation=cv2.INTER_NEAREST)
-            near = cv2.dilate(reduced_mask, np.ones((15, 15), np.uint8))
-            samples = near[::5, ::5] == 0
-            offset = (0, 0, 0, 0)
-            if np.count_nonzero(samples) > 100:
-                live = reduced_frame[::5, ::5][samples].astype(np.int16)
-                empty = self.plate_small[::5, ::5][samples]
-                change = np.median(live - empty, axis=0)
-                offset = (*map(float, np.clip(np.rint(change), -18, 18)), 0)
-            adjusted = cv2.add(self.plate_small, offset)
-            diff = cv2.absdiff(reduced_frame, adjusted)
-            blue, green, red = cv2.split(diff)
-            diff = cv2.max(cv2.max(blue, green), red)
-            motion = cv2.bitwise_and(cv2.compare(diff, 34, cv2.CMP_GT), near)
-            motion = cv2.morphologyEx(motion, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
-            motion = cv2.resize(motion, frame.shape[1::-1], interpolation=cv2.INTER_NEAREST)
-            return conceal(frame, plate, cv2.bitwise_or(mask, motion), offset)
-        if observation.present:
-            return plate
-        return frame

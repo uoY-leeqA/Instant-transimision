@@ -156,7 +156,7 @@ class Window(QMainWindow):
         self._slider(effect, "Glow", "glow", 0, 150, 100, "%")
         self._slider(effect, "Distortion", "distortion", 0, 200, 100, "%")
         live_room = QCheckBox("Keep room movement while invisible")
-        live_room.setToolTip("Use live masked video while invisible. Leave off to remove shadows and seams.")
+        live_room.setToolTip("Keep the room live and replace the tracked person with the calibrated room image.")
         live_room.toggled.connect(lambda on: self._change(live_background=on))
         self.refreshers.append(lambda: live_room.setChecked(self.settings.live_background))
         effect.addRow(live_room)

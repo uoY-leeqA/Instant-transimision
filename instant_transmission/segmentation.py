@@ -93,22 +93,106 @@ def composite(base, replacement, alpha):
     return cv2.add(foreground, background)
 
 
-def conceal(frame, background, mask, offset=(0, 0, 0, 0)):
-    if mask is None:
-        return background.copy()
-    radius = max(5, round(frame.shape[0] * 0.017))
-    region = bounds(mask, radius * 3)
-    if region is None:
-        return frame.copy()
-    roi = mask[region]
-    height, width = roi.shape
-    reduced = cv2.resize(roi, ((width + 1) // 2, (height + 1) // 2), interpolation=cv2.INTER_AREA)
-    radius = (radius + 1) // 2
-    inner = cv2.dilate(reduced, cv2.getStructuringElement(
-        cv2.MORPH_RECT, (2 * radius + 1, 2 * radius + 1)))
-    feather = cv2.GaussianBlur(inner, (0, 0), max(0.9, radius * 0.50))
-    matte = cv2.resize(feather, (width, height), interpolation=cv2.INTER_LINEAR)
-    result = frame.copy()
-    replacement = cv2.add(background[region], offset) if any(offset) else background[region]
-    result[region] = composite(frame[region], replacement, matte)
-    return result
+class LiveRoom:
+    """Track the covered part of the clean plate at low resolution."""
+
+    def __init__(self):
+        self.plate = None
+        self.small_plate = None
+        self.size = None
+        self.reset_tracking()
+
+    def set_plate(self, plate):
+        self.plate = plate
+        height, width = plate.shape[:2]
+        work_width = min(320, width)
+        self.size = work_width, max(1, round(height * work_width / width))
+        self.small_plate = cv2.resize(plate, self.size, interpolation=cv2.INTER_AREA)
+        self.reset_tracking()
+
+    def reset_tracking(self):
+        self.sequence = None
+        self.observed_at = 0.0
+        self.mask_at = 0.0
+        self.empty_since = None
+        self.mask = None
+        self.previous = None
+        self.offset = np.zeros(3, dtype=np.float32)
+        self.safe = None
+        self.paused = False
+
+    def observe(self, mask, sequence, timestamp):
+        self.sequence = sequence
+        self.observed_at = timestamp
+        reduced = cv2.resize(mask, self.size, interpolation=cv2.INTER_AREA)
+        reduced = cv2.compare(reduced, 96, cv2.CMP_GE)
+        if cv2.countNonZero(reduced) >= max(8, reduced.size * 0.0015):
+            self.previous = self.mask if timestamp - self.mask_at < 0.115 else None
+            self.mask = reduced
+            self.mask_at = timestamp
+            self.empty_since = None
+        elif self.empty_since is None:
+            self.empty_since = timestamp
+
+    def render(self, frame, now, empty_confirmed=False):
+        if self.sequence is None or now - self.observed_at > 0.65:
+            self.paused = True
+            return self.safe if self.safe is not None else self.plate
+        self.paused = False
+        if self.mask is None:
+            self.safe = frame
+            return frame
+
+        mask = self.mask
+        if self.previous is not None and now - self.mask_at < 0.080:
+            mask = cv2.bitwise_or(mask, self.previous)
+        small = cv2.resize(frame, self.size, interpolation=cv2.INTER_AREA)
+        padding = max(4, round(self.size[1] * 0.040))
+        delay = max(0, now - self.mask_at - 0.035)
+        reach = padding + min(18, round(delay * 36))
+        near = cv2.dilate(mask, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * reach + 1,) * 2))
+
+        # Estimate camera exposure from room pixels well outside the person's mask.
+        samples = near[::6, ::6] == 0
+        if np.count_nonzero(samples) >= 80:
+            delta = small[::6, ::6][samples].astype(np.int16) - self.small_plate[::6, ::6][samples]
+            correction = np.clip(np.median(delta, axis=0), -28, 28)
+            self.offset += 0.18 * (correction.astype(np.float32) - self.offset)
+        offset = (*map(float, np.rint(self.offset)), 0.0)
+        blue, green, red = cv2.split(cv2.absdiff(small, cv2.add(self.small_plate, offset)))
+        difference = cv2.max(cv2.max(blue, green), red)
+        changed = cv2.compare(difference, 26, cv2.CMP_GT)
+        if self.empty_since is not None and now - self.empty_since > 0.22:
+            covered_change = cv2.countNonZero(cv2.bitwise_and(changed, mask))
+            if empty_confirmed or covered_change < cv2.countNonZero(mask) * 0.18:
+                self.mask = self.previous = None
+                self.safe = frame
+                return frame
+
+        # Only absorb changes connected to the silhouette. A separate moving
+        # object beside the person should remain part of the live room.
+        core = cv2.dilate(mask, np.ones((5, 5), np.uint8))
+        nearby_change = cv2.bitwise_and(changed, near)
+        nearby_change = cv2.morphologyEx(nearby_change, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+        _, labels = cv2.connectedComponents(cv2.bitwise_or(core, nearby_change), connectivity=8)
+        connected = np.zeros(labels.max() + 1, dtype=np.uint8)
+        connected[labels[core != 0]] = 255
+        cover = cv2.dilate(connected[labels], np.ones((5, 5), np.uint8))
+        patch = bounds(cover, 6)
+        if patch is None:
+            self.safe = frame
+            return frame
+
+        rows, cols = patch
+        height, width = frame.shape[:2]
+        sx, sy = width / self.size[0], height / self.size[1]
+        target = (slice(round(rows.start * sy), round(rows.stop * sy)),
+                  slice(round(cols.start * sx), round(cols.stop * sx)))
+        alpha = cv2.GaussianBlur(cover[patch], (7, 7), 1.65)
+        alpha = cv2.resize(alpha, (target[1].stop - target[1].start, target[0].stop - target[0].start),
+                           interpolation=cv2.INTER_LINEAR)
+        output = frame.copy()
+        replacement = cv2.add(self.plate[target], offset)
+        output[target] = composite(frame[target], replacement, alpha)
+        self.safe = output
+        return output

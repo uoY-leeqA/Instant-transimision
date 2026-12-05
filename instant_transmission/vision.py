@@ -9,12 +9,16 @@ from .segmentation import PersonSegmenter
 
 
 @dataclass
-class Observation:
+class Matte:
     epoch: int
     sequence: int
     timestamp: float
     frame: object
     mask: object
+
+
+@dataclass
+class Observation(Matte):
     present: bool
     pose: object
 
@@ -23,73 +27,103 @@ class Vision:
     def __init__(self):
         self.condition = Condition()
         self.pending = None
+        self.gesture_pending = None
+        self.matte = None
         self.result = None
         self.closed = False
         self.status = "Loading tracking models…"
-        self.thread = Thread(target=self._run, name="vision", daemon=True)
+        self.thread = Thread(target=self._run, name="person-matte", daemon=True)
+        self.gesture_thread = Thread(target=self._run_gesture, name="gesture", daemon=True)
         self.thread.start()
+        self.gesture_thread.start()
 
     def submit(self, packet):
         with self.condition:
             self.pending = packet
-            self.condition.notify()
+            self.condition.notify_all()
 
     def close(self):
         with self.condition:
             self.closed = True
-            self.condition.notify()
+            self.condition.notify_all()
         self.thread.join(timeout=2)
+        self.gesture_thread.join(timeout=2)
 
     def _run(self):
         try:
             import mediapipe as mp
 
             segmentation = PersonSegmenter(mp)
+            active_epoch = None
             try:
-                with mp.solutions.hands.Hands(
-                    max_num_hands=2, model_complexity=0,
-                    min_detection_confidence=0.56, min_tracking_confidence=0.53
-                ) as hands, mp.solutions.face_mesh.FaceMesh(
-                    max_num_faces=1, refine_landmarks=False,
-                    min_detection_confidence=0.58, min_tracking_confidence=0.52
-                ) as face, mp.solutions.face_mesh.FaceMesh(
-                    static_image_mode=True, max_num_faces=1,
-                    refine_landmarks=False, min_detection_confidence=0.52
-                ) as focused_face, mp.solutions.hands.Hands(
-                    static_image_mode=True, max_num_hands=2,
-                    model_complexity=0, min_detection_confidence=0.44
-                ) as close_hands:
-                    self.status = ""
-                    self._process(segmentation, hands, face, focused_face, close_hands)
+                while True:
+                    with self.condition:
+                        self.condition.wait_for(lambda: self.pending is not None or self.closed)
+                        if self.closed:
+                            return
+                        packet, self.pending = self.pending, None
+                    epoch, sequence, timestamp, frame, settings = packet
+                    if active_epoch is not None and epoch != active_epoch:
+                        segmentation.model.reset()
+                    active_epoch = epoch
+                    height, width = frame.shape[:2]
+                    tracking_width = min(width, settings.tracking_width)
+                    size = tracking_width, round(height * tracking_width / width)
+                    reduced = cv2.resize(frame, size, interpolation=cv2.INTER_AREA)
+                    rgb = cv2.cvtColor(reduced, cv2.COLOR_BGR2RGB)
+                    rgb.flags.writeable = False
+                    mask = segmentation.process(rgb)
+                    matte = Matte(epoch, sequence, timestamp, frame, mask)
+                    self.matte = matte
+                    with self.condition:
+                        self.gesture_pending = matte, settings, reduced, rgb, width / height
+                        self.condition.notify_all()
             finally:
                 segmentation.close()
         except Exception as exc:
-            self.status = f"Tracking unavailable · {exc}"
+            self.status = f"Person tracking unavailable · {exc}"
 
-    def _process(self, segmentation, hands, face, focused_face, close_hands):
+    def _run_gesture(self):
+        try:
+            import mediapipe as mp
+
+            with mp.solutions.hands.Hands(
+                max_num_hands=2, model_complexity=0,
+                min_detection_confidence=0.56, min_tracking_confidence=0.53
+            ) as hands, mp.solutions.face_mesh.FaceMesh(
+                max_num_faces=1, refine_landmarks=False,
+                min_detection_confidence=0.58, min_tracking_confidence=0.52
+            ) as face, mp.solutions.face_mesh.FaceMesh(
+                static_image_mode=True, max_num_faces=1,
+                refine_landmarks=False, min_detection_confidence=0.52
+            ) as focused_face, mp.solutions.hands.Hands(
+                static_image_mode=True, max_num_hands=2,
+                model_complexity=0, min_detection_confidence=0.44
+            ) as close_hands:
+                if self.status == "Loading tracking models…":
+                    self.status = ""
+                self._process_gesture(hands, face, focused_face, close_hands)
+        except Exception as exc:
+            if not self.status.startswith("Person tracking unavailable"):
+                self.status = f"Gesture tracking unavailable · {exc}"
+
+    def _process_gesture(self, hands, face, focused_face, close_hands):
         active_epoch = None
         mirror_first = False
         while True:
             with self.condition:
-                self.condition.wait_for(lambda: self.pending is not None or self.closed)
+                self.condition.wait_for(lambda: self.gesture_pending is not None or self.closed)
                 if self.closed:
                     return
-                packet, self.pending = self.pending, None
-            epoch, sequence, timestamp, frame, settings = packet
+                packet, self.gesture_pending = self.gesture_pending, None
+            matte, settings, reduced, rgb, aspect = packet
+            epoch, frame, mask = matte.epoch, matte.frame, matte.mask
             if epoch != active_epoch:
                 if active_epoch is not None:
                     hands.reset()
                     face.reset()
-                    segmentation.model.reset()
                 active_epoch = epoch
                 mirror_first = False
-            height, width = frame.shape[:2]
-            aspect = width / height
-            width = min(width, settings.tracking_width)
-            reduced = cv2.resize(frame, (width, round(width / aspect)), interpolation=cv2.INTER_AREA)
-            rgb = cv2.cvtColor(reduced, cv2.COLOR_BGR2RGB)
-            rgb.flags.writeable = False
-            mask = segmentation.process(rgb)
             hand_results = hands.process(rgb).multi_hand_landmarks or []
             face_results = face.process(rgb).multi_face_landmarks or []
             head = landmarks(face_results[0].landmark, aspect) if face_results else None
@@ -112,7 +146,7 @@ class Vision:
             elif hand_results:
                 pose = None
             present = bool(head is not None or hand_results or cv2.countNonZero(mask) > mask.size * 0.055)
-            self.result = Observation(epoch, sequence, timestamp, frame, mask, present, pose)
+            self.result = Observation(epoch, matte.sequence, matte.timestamp, frame, mask, present, pose)
 
 
 def _crop_bgr(frame, x0, y0, x1, y1, minimum):

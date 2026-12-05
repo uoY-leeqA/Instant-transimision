@@ -116,10 +116,12 @@ class Engine:
             if next_frame > now and not (manual or calibrate):
                 self.stop.wait(min(0.008, next_frame - now))
                 continue
+            if (packet.sequence == last_sequence and not (manual or calibrate)
+                    and scene.burst is None and scene.calibration.deadline is None):
+                self.stop.wait(0.002)
+                continue
             second = 1 / settings.fps
             next_frame = max(next_frame + second, now + second * 0.55)
-            if packet.sequence == last_sequence and not (manual or calibrate) and scene.burst is None and scene.calibration.deadline is None:
-                continue
             if packet.sequence != last_sequence:
                 self.vision.submit((epoch, packet.sequence, packet.timestamp, packet.frame, settings))
                 last_sequence = packet.sequence
@@ -130,7 +132,10 @@ class Engine:
             if observation is not None and observation.epoch != epoch:
                 observation = None
             old_room = scene.calibration.background
-            frame, cues = scene.render(packet.frame, now, observation, settings, manual=manual)
+            matte = self.vision.matte
+            if matte is not None and matte.epoch != epoch:
+                matte = None
+            frame, cues = scene.render(packet.frame, now, observation, settings, manual=manual, matte=matte)
             if scene.calibration.background is not old_room and scene.calibration.background is not None:
                 self.calibrations.save(calibration_key, scene.calibration.background, scene.calibration.room_mask)
                 restored_room = False
@@ -152,6 +157,8 @@ class Engine:
             gesture = scene.gate.status if observation is not None else "Waiting for tracking"
             if observation is not None and observation.pose is None:
                 gesture = "Forehead not tracked"
-            status = self.vision.status or self.calibrations.status or scene.message or self.camera.status
+            live_status = ("Room movement paused · waiting for tracking"
+                           if settings.live_background and scene.live_room.paused else "")
+            status = self.vision.status or self.calibrations.status or scene.message or live_status or self.camera.status
             self.preview = Preview(frame, min(average, settings.fps), scene.teleport.state.value,
                                    gesture, background, status)
