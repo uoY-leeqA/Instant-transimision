@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from threading import Condition, Thread
 
 import cv2
+import numpy as np
 
 from .gesture import crow_seal, landmarks, matches
 from .segmentation import PersonSegmenter
