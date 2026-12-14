@@ -22,6 +22,8 @@ class Settings:
     out_sound: str = ""
     in_sound: str = ""
     sensitivity: float = 0.55
+    effect_style: str = "crows"
+    crow_duration: float = 3.2
     duration: float = 0.24
     thickness: int = 2
     outline_color: str = "#F9FDFF"
@@ -58,11 +60,12 @@ def load(use_preferences=True):
     valid = {}
     ranges = {
         "camera_index": (0, 31), "volume": (0, 1), "sensitivity": (0, 1),
-        "duration": (0.12, 0.70), "thickness": (1, 6),
+        "duration": (0.12, 0.70), "crow_duration": (1.6, 4.6), "thickness": (1, 6),
         "glow": (0, 1.5), "distortion": (0, 2),
         "calibration_delay": (5, 15), "tracking_width": (320, 960),
     }
-    choices = {"resolution": RESOLUTIONS, "fps": (30, 60), "virtual_backend": ("obs", "unitycapture")}
+    choices = {"resolution": RESOLUTIONS, "fps": (30, 60), "virtual_backend": ("obs", "unitycapture"),
+               "effect_style": ("crows", "transmission")}
     for field in fields(Settings):
         default = getattr(fallback, field.name)
         value = data.get(field.name, default)

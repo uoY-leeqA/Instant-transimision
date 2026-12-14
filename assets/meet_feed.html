@@ -16,7 +16,7 @@ button{position:absolute;bottom:2rem;border:0;border-radius:.55rem;background:#f
 <script>
 const button = document.querySelector('#sound');
 const clips = new Map();
-const keys = ['out_lead', 'out_hit', 'in_lead', 'in_hit'];
+const keys = ['out_lead', 'out_hit', 'in_lead', 'in_hit', 'crow_out_lead', 'crow_out_hit', 'crow_in_lead', 'crow_in_hit'];
 function loadClip(audio, name) {
   const clip = fetch(name).then(response => {
     if (!response.ok) throw Error('Sound file unavailable');

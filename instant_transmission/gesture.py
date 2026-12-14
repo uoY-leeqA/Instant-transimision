@@ -117,3 +117,45 @@ class GestureGate:
         if not self.armed:
             return "Release gesture"
         return "Hold pose…" if self.since is not None else "Ready"
+
+
+def crow_seal(hands, face, sensitivity):
+    """Read the centered hand seal, including the overlap of clasped hands."""
+    if not hands or face is None:
+        return False
+    eye_axis = _unit(face[263, :2] - face[33, :2])
+    up = np.array([eye_axis[1], -eye_axis[0]])
+    chin = face[152, :2]
+    width = abs(float(np.dot(face[356, :2] - face[127, :2], eye_axis)))
+    if width < .012:
+        return False
+
+    def upright(hand):
+        tip = (hand[8, :2] + hand[12, :2]) * .5
+        delta = tip - chin
+        palm = max(.008, np.linalg.norm(hand[9] - hand[0]))
+        level = float(delta @ up)
+        return (-width * 1.58 <= level <= width * .60
+                and abs(delta @ eye_axis) <= width * .68
+                and (tip - hand[0, :2]) @ up > palm * .77
+                and _reach(hand, INDEX) > .83 - .10 * sensitivity)
+
+    first = hands[0]
+    if len(hands) >= 2:
+        second = hands[1]
+        if (upright(first) and upright(second)
+                and np.linalg.norm(first[8, :2] - second[8, :2]) < width * (.37 + .26 * sensitivity)
+                and np.linalg.norm(first[0, :2] - second[0, :2]) < width * 1.22):
+            return True
+
+    # When the hands cover each other, the detector often tracks only the near
+    # hand. Require a narrow, centered pair of upright fingers in that case.
+    for hand in hands:
+        palm = max(.008, np.linalg.norm(hand[9] - hand[0]))
+        tip = (hand[8, :2] + hand[12, :2]) * .5
+        close_tips = np.linalg.norm(hand[8, :2] - hand[12, :2]) < palm * (.34 + .15 * sensitivity)
+        side_on = np.linalg.norm(hand[5, :2] - hand[17, :2]) < palm * (.67 + .20 * sensitivity)
+        if (upright(hand) and close_tips and side_on and _reach(hand, MIDDLE) > .80
+                and abs((tip - chin) @ eye_axis) < width * .30):
+            return True
+    return False

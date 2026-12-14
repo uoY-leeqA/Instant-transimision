@@ -63,6 +63,8 @@ class Audio:
         channels = {
             ("out", "lead"): 0, ("in", "lead"): 0,
             ("out", "hit"): 1, ("in", "hit"): 1,
+            ("crow_out", "lead"): 0, ("crow_in", "lead"): 0,
+            ("crow_out", "hit"): 1, ("crow_in", "hit"): 1,
             ("calibration", "tick"): 2, ("calibration", "final"): 2, ("calibration", "shutter"): 2,
         }
         for side, part in channels:
@@ -97,6 +99,8 @@ class Audio:
                         except (FileNotFoundError, OSError, ValueError, pygame.error):
                             warnings.append(f"{'Disappear' if side == 'out' else 'Reappear'} clip unavailable.")
                     sounds[key] = custom if custom is not None else built_in.get(key)
+                    crow_key = (f"crow_{side}", "hit")
+                    sounds[crow_key] = custom if custom is not None else built_in.get(crow_key)
                 self.status = " ".join(warnings)
             elif message[0] == "play":
                 _, side, part, volume = message

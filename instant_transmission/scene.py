@@ -1,6 +1,7 @@
 """Maintain calibrated visibility and produce one processed frame at a time."""
 import cv2
 
+from .crows import CrowBurst
 from .effects import Burst
 from .gesture import GestureGate
 from .segmentation import Calibration, LiveRoom
@@ -15,6 +16,8 @@ class Scene:
         self.burst = None
         self.burst_index = 0
         self.last_observation = -1
+        self.effect_style = None
+        self.crow_transition = False
         self.last_mask = None
         self.mask_time = 0.0
         self.mask_source = None
@@ -58,28 +61,40 @@ class Scene:
         plate = self.calibration.background
         can_trigger = not calibration_active and plate is not None
         signal = False
-        if new_observation and fresh:
+        if self.effect_style != settings.effect_style:
+            if self.effect_style is not None:
+                self.gate = GestureGate(armed=False)
+            self.effect_style = settings.effect_style
+        if new_observation and fresh and observation.style in (None, self.effect_style):
             signal = self.gate.observe(observation.pose, observation.timestamp, settings.sensitivity,
                                        accept=can_trigger and self.teleport.state in (State.VISIBLE, State.INVISIBLE))
+        crows = self.effect_style == "crows"
+        entering = self.teleport.state == State.INVISIBLE
+        duration = settings.crow_duration if crows else settings.duration
+        split = (0.68 if entering else 0.32) if crows else None
         if (manual or signal) and not calibration_active:
             if plate is None:
                 self.message = "Calibrate the empty room before teleporting."
             elif not fresh or self.last_mask is None or now - self.mask_time > 0.20:
                 self.message = "Step into view so your silhouette can be detected."
-            elif self.teleport.begin(now, settings.duration):
-                entering = self.teleport.state == State.IN
+            elif self.teleport.begin(now, duration, split):
+                self.crow_transition = crows
                 self.burst_index += 1
                 full_mask = cv2.resize(self.last_mask, frame.shape[1::-1], interpolation=cv2.INTER_LINEAR)
                 full_mask = cv2.compare(full_mask, 128, cv2.CMP_GE)
-                self.burst = Burst(self.mask_source, full_mask, entering,
-                                   Teleport.SWITCH[self.teleport.state], self.burst_index)
+                if crows:
+                    self.burst = CrowBurst(self.mask_source, full_mask, plate, entering, self.burst_index,
+                                          observation.eyes)
+                else:
+                    self.burst = Burst(self.mask_source, full_mask, entering,
+                                       self.teleport.snap_at, self.burst_index)
                 self.message = ""
-                cues.append(("in" if entering else "out", "lead"))
+                cues.append((("crow_" if crows else "") + ("in" if entering else "out"), "lead"))
 
         state = self.teleport.state
         progress, hit = self.teleport.advance(now)
         if hit:
-            cues.append(("in" if state == State.IN else "out", "hit"))
+            cues.append((("crow_" if self.crow_transition else "") + ("in" if state == State.IN else "out"), "hit"))
         visible = (state == State.VISIBLE or (state == State.OUT and not self.teleport.snapped)
                    or (state == State.IN and self.teleport.snapped))
         display = frame

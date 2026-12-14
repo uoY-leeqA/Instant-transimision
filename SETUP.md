@@ -1,5 +1,12 @@
 # Instant Transmission setup
 
+
+## Crow dissolve
+
+**Crow dissolve** is the default effect. Calibrate the empty room, then clasp your hands with your fingertips pointing upward just below your nose. Hold the seal until your eyes flash red and the flock scatters. Release the seal, then repeat it to call the flock back. **Space** and **Teleport** also trigger the effect manually. Step into view so the camera can track your silhouette before triggering it.
+
+Under **Effect → Style**, choose **Instant Transmission** for the original forehead gesture and vertical streaks. Adjust **Crow duration** to speed up or slow down the flock. **Keep room movement while invisible** also works with Crow dissolve.
+
 ## Install
 
 - **Mac with an Apple M-series chip.** Open the Apple Silicon DMG, drag Instant Transmission into Applications, and launch it there.

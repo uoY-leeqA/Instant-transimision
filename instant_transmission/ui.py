@@ -147,7 +147,10 @@ class Window(QMainWindow):
 
         effect = self._section("Effect")
         self._slider(effect, "Gesture sensitivity", "sensitivity", 0, 100, 100, "%")
-        self._slider(effect, "Duration", "duration", 120, 700, 1000, " ms")
+        self._choice(effect, "Style", "effect_style",
+                     [("Crow dissolve", "crows"), ("Instant Transmission", "transmission")])
+        self._slider(effect, "Crow duration", "crow_duration", 160, 460, 100, " s", suffix_scale=100)
+        self._slider(effect, "Transmission duration", "duration", 120, 700, 1000, " ms")
         self._slider(effect, "Outline width", "thickness", 1, 6, 1, " px")
         color = QPushButton()
         color.clicked.connect(self._pick_color)
@@ -230,7 +233,7 @@ class Window(QMainWindow):
         box.currentIndexChanged.connect(lambda _: self._change(**{key: box.currentData()}))
         self.refreshers.append(lambda: box.setCurrentIndex(box.findData(getattr(self.settings, key))))
 
-    def _slider(self, form, label, key, minimum, maximum, scale, suffix):
+    def _slider(self, form, label, key, minimum, maximum, scale, suffix, suffix_scale=1):
         slider = QSlider(Qt.Orientation.Horizontal)
         slider.setRange(minimum, maximum)
         value = QLabel()
@@ -242,13 +245,13 @@ class Window(QMainWindow):
         form.addRow(label, row)
 
         def move(raw):
-            value.setText(f"{raw}{suffix}")
+            value.setText(f"{raw / suffix_scale:g}{suffix}")
             self._change(**{key: raw if scale == 1 else raw / scale})
 
         def refresh():
             raw = round(getattr(self.settings, key) * scale)
             slider.setValue(raw)
-            value.setText(f"{raw}{suffix}")
+            value.setText(f"{raw / suffix_scale:g}{suffix}")
 
         slider.valueChanged.connect(move)
         self.refreshers.append(refresh)

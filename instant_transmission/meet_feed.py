@@ -62,7 +62,7 @@ class MeetFeed:
                 self.condition.notify_all()
 
     def play(self, side, part, settings):
-        if not settings.sound_enabled or side not in ("out", "in") or not self.listeners:
+        if not settings.sound_enabled or side not in ("out", "in", "crow_out", "crow_in") or not self.listeners:
             return
         with self.condition:
             self.event_id += 1
@@ -112,7 +112,7 @@ class MeetFeed:
                         self._video()
                     elif route == "events":
                         self._events()
-                    elif route in {f"{side}_{part}" for side in ("out", "in") for part in ("lead", "hit")}:
+                    elif route in {f"{side}_{part}" for side in ("out", "in", "crow_out", "crow_in") for part in ("lead", "hit")}:
                         self._sound(route)
                     else:
                         self.send_error(404)
@@ -150,7 +150,7 @@ class MeetFeed:
                 settings = feed.settings
                 custom = ""
                 if settings is not None:
-                    custom = {"out_hit": settings.out_sound, "in_hit": settings.in_sound}.get(route, "")
+                    custom = {"out_hit": settings.out_sound, "in_hit": settings.in_sound}.get(route.removeprefix("crow_"), "")
                 path = ROOT / Path(custom).expanduser() if custom else None
                 if path is not None and path.suffix.lower() in (".wav", ".mp3"):
                     try:
@@ -161,7 +161,7 @@ class MeetFeed:
                         self._file(path, "audio/mpeg" if path.suffix.lower() == ".mp3" else "audio/wav")
                         return
                 supplied = ROOT / "assets" / "transmission_hit.wav"
-                if route.endswith("_hit") and supplied.is_file():
+                if route in ("out_hit", "in_hit") and supplied.is_file():
                     self._file(supplied, "audio/wav")
                 else:
                     self._file(ROOT / "assets" / f"{route}.wav", "audio/wav")

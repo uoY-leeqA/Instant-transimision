@@ -6,6 +6,13 @@ A local Python webcam app that uses Goku’s two-finger forehead gesture to disa
 
 The supplied screen recording shows thin vertical light and dark streaks entering just before the visibility change. The body switches within a few source frames, and the lines and silhouette linger for roughly two tenths of a second. The default animation uses a 240 ms burst, with the switch scheduled about 43–46 ms after the first frame. Video output rounds that timing to the next rendered frame. The supplied recording contained no audio stream. Four original WAV files provide distinct rising leads and short synthesized snap cues for departure and arrival.
 
+
+## Crow dissolve
+
+**Crow dissolve** is the default effect. Calibrate the empty room, then clasp your hands with your fingertips pointing upward just below your nose. Hold the seal until your eyes flash red and the flock scatters. Release the seal, then repeat it to call the flock back. **Space** and **Teleport** also trigger the effect manually. Step into view so the camera can track your silhouette before triggering it.
+
+Under **Effect → Style**, choose **Instant Transmission** for the original forehead gesture and vertical streaks. Adjust **Crow duration** to speed up or slow down the flock. **Keep room movement while invisible** also works with Crow dissolve.
+
 ## Open the desktop release
 
 - **macOS 13 or newer.** Pick the Apple Silicon build if About This Mac shows an Apple M-series chip. Pick the Intel build if it shows an Intel processor. Extract the ZIP, then open **Instant Transmission.app** and grant camera access.
