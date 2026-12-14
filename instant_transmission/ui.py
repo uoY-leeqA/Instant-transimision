@@ -69,6 +69,7 @@ class Window(QMainWindow):
         self.settings = settings
         self.engine = Engine(settings)
         self.updater = Updater()
+        self.manual_update_requested = False
         self.apply_on_exit = False
         self.loading = False
         self.preferences_status = initial_status
@@ -180,7 +181,7 @@ class Window(QMainWindow):
         update_switch.toggled.connect(lambda on: self._change(auto_update=on))
         self.refreshers.append(lambda: update_switch.setChecked(self.settings.auto_update))
         updates.addRow(update_switch)
-        self._action("Check for updates", self.updater.check)
+        self.check_update_button = self._action("Check for updates", self._manual_update_check)
         self._action("Private update access…", self._update_access)
         self.install_button = self._action("Quit and install update", self._install_update)
         self.install_button.setVisible(False)
@@ -332,6 +333,29 @@ class Window(QMainWindow):
         if self.settings.auto_update:
             self.updater.check()
 
+    def _manual_update_check(self):
+        self.manual_update_requested = True
+        self.updater.check()
+        self._refresh_update_status()
+
+    def _refresh_update_status(self):
+        message = self.updater.message
+        self.update_status.setText(f"Version {VERSION} · {message}")
+        self.install_button.setVisible(self.updater.available is not None)
+        if self.updater.busy:
+            button_text = "Downloading update…" if message.startswith("Downloading") else "Checking for updates…"
+        else:
+            button_text = "Check for updates"
+        if self.check_update_button.text() != button_text:
+            self.check_update_button.setText(button_text)
+        if self.manual_update_requested and not self.updater.busy:
+            self.manual_update_requested = False
+            box = QMessageBox(QMessageBox.Icon.Information, "Instant Transmission updates", message,
+                              QMessageBox.StandardButton.Ok, self)
+            box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+            self.update_result = box
+            box.open()
+
     def _update_access(self):
         token, accepted = QInputDialog.getText(
             self, "Private GitHub updates", "Repository Contents (read-only) token",
@@ -416,8 +440,7 @@ class Window(QMainWindow):
 
     def _update(self):
         preview = self.engine.preview
-        self.update_status.setText(f"Version {VERSION} · {self.updater.message}")
-        self.install_button.setVisible(self.updater.available is not None)
+        self._refresh_update_status()
         self.video.set_frame(preview.frame)
         if self.feed_window is not None and self.feed_window.isVisible():
             self.feed_window.set_frame(preview.frame)

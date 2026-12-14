@@ -16,7 +16,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from .config import SETTINGS_DIR
 from .update_credentials import read_token, save_token
 
-VERSION = "1.4.1"
+VERSION = "1.4.2"
 REPOSITORY = "uoY-leeqA/Instant-transimision"
 API = f"https://api.github.com/repos/{REPOSITORY}"
 TRUSTED_DOWNLOAD_HOSTS = {"api.github.com", "release-assets.githubusercontent.com",
@@ -53,9 +53,14 @@ def _fetch(path, token, accept):
     return build_opener(ReleaseRedirect()).open(request, timeout=18)
 
 
-def select_asset(release, system, machine):
+def _release_version(release):
     tag = str(release.get("tag_name", "")).removeprefix("v")
-    if not re.fullmatch(r"\d{1,4}\.\d{1,4}\.\d{1,4}", tag):
+    return tag if re.fullmatch(r"\d{1,4}\.\d{1,4}\.\d{1,4}", tag) else None
+
+
+def select_asset(release, system, machine):
+    tag = _release_version(release)
+    if tag is None:
         return None
     if tuple(map(int, tag.split("."))) <= tuple(map(int, VERSION.split("."))):
         return None
@@ -113,7 +118,15 @@ class Updater:
                 release = json.loads(response.read(2_000_000))
             update = select_asset(release, platform.system(), platform.machine())
             if update is None:
-                self.message = "No newer update for this computer."
+                latest = _release_version(release)
+                if latest is None:
+                    self.message = "GitHub did not return a valid release version."
+                elif latest == VERSION:
+                    self.message = f"You’re up to date with GitHub. Version {VERSION} is the latest release."
+                elif tuple(map(int, latest.split("."))) < tuple(map(int, VERSION.split("."))):
+                    self.message = f"You have version {VERSION}. The latest GitHub release is {latest}."
+                else:
+                    self.message = f"GitHub has version {latest}, but its installer for this computer is unavailable."
                 return
             folder = SETTINGS_DIR / "updates"
             folder.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -137,11 +150,15 @@ class Updater:
             self.available = (update, target)
             self.message = f"Version {update.version} downloaded."
         except HTTPError as exc:
-            self.message = ("No release found, or the private repository needs a read token."
-                            if exc.code in (401, 403, 404) else f"Update check failed (HTTP {exc.code}).")
+            if exc.code == 404:
+                self.message = "GitHub could not find a release. A private repository may require a read token."
+            else:
+                self.message = f"GitHub could not complete the update check (HTTP {exc.code})."
         except (OSError, ValueError, TypeError, KeyError):
             self.message = "Update check failed. You can retry."
         finally:
-            if temporary is not None:
-                temporary.unlink(missing_ok=True)
-            self.busy = False
+            try:
+                if temporary is not None:
+                    temporary.unlink(missing_ok=True)
+            finally:
+                self.busy = False
