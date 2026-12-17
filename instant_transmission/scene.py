@@ -16,7 +16,8 @@ class Scene:
         self.burst = None
         self.burst_index = 0
         self.last_observation = -1
-        self.effect_style = None
+        self.last_effect = "crows"
+        self.subject_sequence = -1
         self.crow_transition = False
         self.last_mask = None
         self.mask_time = 0.0
@@ -43,11 +44,17 @@ class Scene:
         fresh = observation is not None and now - observation.timestamp < 0.26
         if new_observation:
             self.last_observation = observation.sequence
-            mask = self._person_mask(observation)
-            if cv2.countNonZero(mask) >= mask.size * 0.004:
+        subject = matte if matte is not None else observation
+        new_subject = (subject is not None and subject.sequence > self.subject_sequence
+                       and now - subject.timestamp <= 0.20)
+        if new_subject:
+            self.subject_sequence = subject.sequence
+            mask = self._person_mask(subject)
+            new_subject = cv2.countNonZero(mask) >= mask.size * 0.004
+            if new_subject:
                 self.last_mask = mask
-                self.mask_time = observation.timestamp
-                self.mask_source = observation.frame
+                self.mask_time = subject.timestamp
+                self.mask_source = subject.frame
 
         calibration_active = self.calibration.deadline is not None
         if calibration_active:
@@ -60,31 +67,30 @@ class Scene:
                 cues.append(("calibration", "shutter"))
         plate = self.calibration.background
         can_trigger = not calibration_active and plate is not None
-        signal = False
-        if self.effect_style != settings.effect_style:
-            if self.effect_style is not None:
-                self.gate = GestureGate(armed=False)
-            self.effect_style = settings.effect_style
-        if new_observation and fresh and observation.style in (None, self.effect_style):
-            signal = self.gate.observe(observation.pose, observation.timestamp, settings.sensitivity,
+        effect = None
+        if new_observation and fresh:
+            effect = self.gate.observe(observation.pose, observation.timestamp, settings.sensitivity,
                                        accept=can_trigger and self.teleport.state in (State.VISIBLE, State.INVISIBLE))
-        crows = self.effect_style == "crows"
+        crows = (effect or self.last_effect) == "crows"
+        eyes = observation.eyes if fresh else ()
         entering = self.teleport.state == State.INVISIBLE
         duration = settings.crow_duration if crows else settings.duration
         split = (0.68 if entering else 0.32) if crows else None
-        if (manual or signal) and not calibration_active:
+        started = False
+        if (manual or effect) and not calibration_active:
             if plate is None:
                 self.message = "Calibrate the empty room before teleporting."
-            elif not fresh or self.last_mask is None or now - self.mask_time > 0.20:
+            elif self.last_mask is None or now - self.mask_time > 0.20:
                 self.message = "Step into view so your silhouette can be detected."
             elif self.teleport.begin(now, duration, split):
+                started = True
+                self.last_effect = "crows" if crows else "transmission"
                 self.crow_transition = crows
                 self.burst_index += 1
-                full_mask = cv2.resize(self.last_mask, frame.shape[1::-1], interpolation=cv2.INTER_LINEAR)
-                full_mask = cv2.compare(full_mask, 128, cv2.CMP_GE)
+                full_mask = self._full_mask(frame)
                 if crows:
                     self.burst = CrowBurst(self.mask_source, full_mask, plate, entering, self.burst_index,
-                                          observation.eyes)
+                                          eyes)
                 else:
                     self.burst = Burst(self.mask_source, full_mask, entering,
                                        self.teleport.snap_at, self.burst_index)
@@ -114,10 +120,18 @@ class Scene:
             self.live_room.reset_tracking()
         if self.burst is not None:
             if progress < 1:
+                if state == State.IN and self.crow_transition and not started:
+                    if new_subject:
+                        self.burst.retarget(self.mask_source, self._full_mask(frame))
+                    self.burst.eyes = eyes
                 display = self.burst.draw(display, progress, self.teleport.snapped, settings)
             else:
                 self.burst = None
         return display, cues
+
+    def _full_mask(self, frame):
+        full = cv2.resize(self.last_mask, frame.shape[1::-1], interpolation=cv2.INTER_LINEAR)
+        return cv2.compare(full, 128, cv2.CMP_GE)
 
     def _person_mask(self, observation):
         mask = observation.mask

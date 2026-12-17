@@ -23,7 +23,6 @@ class Observation(Matte):
     present: bool
     pose: object
     eyes: tuple = ()
-    style: str | None = None
 
 
 class Vision:
@@ -134,21 +133,22 @@ class Vision:
                 head = _find_distant_face(frame, mask, focused_face)
             pose = False
             if head is not None:
-                pose = any(matches(landmarks(hand.landmark, aspect), head, settings.sensitivity)
-                           for hand in hand_results)
-                if settings.effect_style == "crows":
-                    pose = crow_seal([landmarks(hand.landmark, aspect) for hand in hand_results],
-                                     head, settings.sensitivity)
-                elif not pose:
-                    pose, mirror_first = _near_forehead(
-                        frame, reduced, head, close_hands, settings.sensitivity, mirror_first
-                    )
-                if settings.effect_style != "crows" and not pose and face_results and abs(head[356, 0] - head[127, 0]) < 0.19:
-                    refined = _find_distant_face(frame, mask, focused_face)
-                    if refined is not None:
-                        pose, mirror_first = _near_forehead(
-                            frame, reduced, refined, close_hands, settings.sensitivity, mirror_first
+                points = [landmarks(hand.landmark, aspect) for hand in hand_results]
+                if crow_seal(points, head, settings.sensitivity):
+                    pose = "crows"
+                else:
+                    forehead = any(matches(hand, head, settings.sensitivity) for hand in points)
+                    if not forehead:
+                        forehead, mirror_first = _near_forehead(
+                            frame, reduced, head, close_hands, settings.sensitivity, mirror_first
                         )
+                    if not forehead and face_results and abs(head[356, 0] - head[127, 0]) < 0.19:
+                        refined = _find_distant_face(frame, mask, focused_face)
+                        if refined is not None:
+                            forehead, mirror_first = _near_forehead(
+                                frame, reduced, refined, close_hands, settings.sensitivity, mirror_first
+                            )
+                    pose = "transmission" if forehead else False
             elif hand_results:
                 pose = None
             present = bool(head is not None or hand_results or cv2.countNonZero(mask) > mask.size * 0.055)
@@ -158,7 +158,7 @@ class Vision:
                 for a, b in ((33, 133), (362, 263))
             )
             self.result = Observation(epoch, matte.sequence, matte.timestamp, frame, mask, present,
-                                      pose, eyes, settings.effect_style)
+                                      pose, eyes)
 
 
 def _crop_bgr(frame, x0, y0, x1, y1, minimum):

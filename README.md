@@ -7,11 +7,13 @@ A local Python webcam app that uses Goku’s two-finger forehead gesture to disa
 The supplied screen recording shows thin vertical light and dark streaks entering just before the visibility change. The body switches within a few source frames, and the lines and silhouette linger for roughly two tenths of a second. The default animation uses a 240 ms burst, with the switch scheduled about 43–46 ms after the first frame. Video output rounds that timing to the next rendered frame. The supplied recording contained no audio stream. Four original WAV files provide distinct rising leads and short synthesized snap cues for departure and arrival.
 
 
-## Crow dissolve
+## Gestures
 
-**Crow dissolve** is the default effect. Calibrate the empty room, then clasp your hands with your fingertips pointing upward just below your nose. Hold the seal until your eyes flash red and the flock scatters. Release the seal, then repeat it to call the flock back. **Space** and **Teleport** also trigger the effect manually. Step into view so the camera can track your silhouette before triggering it.
+1. Calibrate the empty room and move into view.
+2. Clasp your hands with fingertips pointing up below your nose for **Crow dissolve**. Hold two fingers beside your forehead for **Instant Transmission**.
+3. Release the gesture, then use either gesture to reappear. The crows gather around your current position, even if you moved after disappearing.
 
-Under **Effect → Style**, choose **Instant Transmission** for the original forehead gesture and vertical streaks. Adjust **Crow duration** to speed up or slow down the flock. **Keep room movement while invisible** also works with Crow dissolve.
+**Space** and **Teleport** use your last effect. They start with Crow dissolve until you trigger a gesture. Adjust **Crow duration** to change how long the flock animates.
 
 ## Open the desktop release
 

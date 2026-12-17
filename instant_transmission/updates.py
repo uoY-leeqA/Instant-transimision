@@ -16,7 +16,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from .config import SETTINGS_DIR
 from .update_credentials import read_token, save_token
 
-VERSION = "1.4.2"
+VERSION = "1.4.3"
 REPOSITORY = "uoY-leeqA/Instant-transimision"
 API = f"https://api.github.com/repos/{REPOSITORY}"
 TRUSTED_DOWNLOAD_HOSTS = {"api.github.com", "release-assets.githubusercontent.com",

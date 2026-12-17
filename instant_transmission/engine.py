@@ -156,7 +156,7 @@ class Engine:
                 background = "Calibrating"
             gesture = scene.gate.status if observation is not None else "Waiting for tracking"
             if observation is not None and observation.pose is None:
-                gesture = "Forehead not tracked"
+                gesture = "Face not tracked"
             live_status = ("Room movement paused · waiting for tracking"
                            if settings.live_background and scene.live_room.paused else "")
             status = self.vision.status or self.calibrations.status or scene.message or live_status or self.camera.status

@@ -86,31 +86,35 @@ class GestureGate:
         self.last = None
         self.count = 0
         self.last_match = None
+        self.candidate = None
 
     def observe(self, pose, timestamp, sensitivity, accept=True):
-        recent_match = self.last_match is not None and timestamp - self.last_match <= 0.085
+        matching = bool(pose) if self.armed else pose is False
+        repeated = matching and pose == self.candidate
+        recent = self.last_match is not None and timestamp - self.last_match <= 0.085
         stale = self.last is None or timestamp - self.last > 0.25
-        # A brief hand-landmark dropout at the brow should not erase a held pose.
-        interrupted = pose != self.armed and not (self.armed and recent_match)
+        # A brief dropout can preserve a hold. A different gesture starts a new one.
+        interrupted = (matching and not repeated) or (not matching and not (self.armed and recent))
         if stale or interrupted:
             self.since = None
             self.count = 0
+            self.candidate = None
         self.last = timestamp
-        if pose is None or pose != self.armed:
-            return False
+        if not matching:
+            return None
         self.last_match = timestamp
+        self.candidate = pose
         if self.since is None:
             self.since = timestamp
         self.count += 1
         hold = (0.24 - 0.15 * sensitivity) if self.armed else 0.18
         if self.count < 2 or timestamp - self.since < hold:
-            return False
-        self.since = None
+            return None
+        self.since = self.last_match = self.candidate = None
         self.count = 0
-        self.last_match = None
         was_armed = self.armed
         self.armed = not was_armed
-        return was_armed and accept
+        return pose if was_armed and accept else None
 
     @property
     def status(self):

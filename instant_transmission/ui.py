@@ -148,8 +148,6 @@ class Window(QMainWindow):
 
         effect = self._section("Effect")
         self._slider(effect, "Gesture sensitivity", "sensitivity", 0, 100, 100, "%")
-        self._choice(effect, "Style", "effect_style",
-                     [("Crow dissolve", "crows"), ("Instant Transmission", "transmission")])
         self._slider(effect, "Crow duration", "crow_duration", 160, 460, 100, " s", suffix_scale=100)
         self._slider(effect, "Transmission duration", "duration", 120, 700, 1000, " ms")
         self._slider(effect, "Outline width", "thickness", 1, 6, 1, " px")

@@ -39,10 +39,9 @@ _FEATHER = (np.array([(0, -1), (.23, -.65), (.29, -.22), (.18, .51),
 
 class CrowBurst:
     def __init__(self, frame, mask, plate, entering, seed, eyes=()):
-        self.frame, self.mask, self.plate = frame, mask, plate
+        self.plate = plate
         self.entering, self.eyes = entering, eyes
         self.height, self.width = mask.shape
-        self.region = bounds(mask, 3)
         self.work_width = min(640, self.width)
         self.work_height = round(self.height * self.work_width / self.width)
         self.scale = self.work_width / self.width
@@ -58,16 +57,28 @@ class CrowBurst:
         direction[:, 0] += (self.random[:, 0] - .50) * self.work_width * .26
         direction[:, 1] -= self.work_height * (.16 + .20 * self.random[:, 1])
         self.heading = direction / np.maximum(1, np.linalg.norm(direction, axis=1, keepdims=True))
-        if self.region:
-            patch = mask[self.region]
-            h, w = patch.shape
-            coarse = rng.random((max(2, h // 15), max(2, w // 15)), dtype=np.float32)
-            noise = cv2.resize(coarse, (w, h), interpolation=cv2.INTER_CUBIC)
-            self.threshold = np.clip(noise * .72 + np.linspace(.17, 0, h, dtype=np.float32)[:, None], 0, 1)
-            self.soft_mask = cv2.GaussianBlur(patch, (5, 5), 0.9)
+        self.initial_box = np.asarray((bx, by, max(bw, 1), max(bh, 1)), dtype=np.float32)
+        self.particle_origins = (self.origins - self.initial_box[:2] * self.scale) / self.initial_box[2:]
+        self.noise = rng.random((max(2, bh // 15), max(2, bw // 15)), dtype=np.float32)
+        self.frame, self.region = frame, None
+        self.retarget(frame, mask)
         dx = np.linspace(-1, 1, self.work_width, dtype=np.float32)[None, :]
         dy = np.linspace(-1, 1, self.work_height, dtype=np.float32)[:, None]
         self.vignette = np.uint8(np.clip((dx * dx + dy * dy - .15) * 100, 0, 255))
+
+    def retarget(self, frame, mask):
+        """Attach the flock and dissolve to the current tracked silhouette."""
+        region = bounds(mask, 3)
+        if not region:
+            return
+        box = np.asarray(cv2.boundingRect(mask), dtype=np.float32)
+        self.origins = self.particle_origins * box[2:] + box[:2] * self.scale
+        self.frame, self.region = frame, region
+        patch = mask[region]
+        height, width = patch.shape
+        noise = cv2.resize(self.noise, (width, height), interpolation=cv2.INTER_CUBIC)
+        self.threshold = np.clip(noise * .72 + np.linspace(.17, 0, height, dtype=np.float32)[:, None], 0, 1)
+        self.soft_mask = cv2.GaussianBlur(patch, (5, 5), 0.9)
 
     def draw(self, base, progress, snapped, settings):
         timeline = 1.0 - progress if self.entering else progress

@@ -1,11 +1,13 @@
 # Instant Transmission setup
 
 
-## Crow dissolve
+## Gestures
 
-**Crow dissolve** is the default effect. Calibrate the empty room, then clasp your hands with your fingertips pointing upward just below your nose. Hold the seal until your eyes flash red and the flock scatters. Release the seal, then repeat it to call the flock back. **Space** and **Teleport** also trigger the effect manually. Step into view so the camera can track your silhouette before triggering it.
+1. Calibrate the empty room and move into view.
+2. Clasp your hands with fingertips pointing up below your nose for **Crow dissolve**. Hold two fingers beside your forehead for **Instant Transmission**.
+3. Release the gesture, then use either gesture to reappear. The crows gather around your current position, even if you moved after disappearing.
 
-Under **Effect → Style**, choose **Instant Transmission** for the original forehead gesture and vertical streaks. Adjust **Crow duration** to speed up or slow down the flock. **Keep room movement while invisible** also works with Crow dissolve.
+**Space** and **Teleport** use your last effect. They start with Crow dissolve until you trigger a gesture. Adjust **Crow duration** to change how long the flock animates.
 
 ## Install
 
